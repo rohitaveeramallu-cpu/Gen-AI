@@ -1,0 +1,200 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Experiment 10 - Transformer Comparison</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 850px;
+            margin: 30px auto;
+            padding: 20px;
+            background: #f4f6f9;
+        }
+
+        h2 {
+            color: #243b55;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0 15px;
+            box-sizing: border-box;
+            font-size: 15px;
+        }
+
+        button {
+            background: #243b55;
+            color: white;
+            padding: 12px 22px;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        button:disabled {
+            background: #888;
+            cursor: wait;
+        }
+
+        .box {
+            background: white;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .input-info {
+            color: #666;
+            font-size: 13px;
+        }
+
+        #status {
+            margin-top: 15px;
+            color: #243b55;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>Experiment 10: BERT vs DistilGPT-2 vs Flan-T5</h2>
+
+    <p><b>BERT (Encoder)</b> - Enter a sentence containing [MASK]:</p>
+
+    <input
+        id="bert_text"
+        value="A stack follows [MASK] order."
+    >
+
+    <p><b>DistilGPT-2 and Flan-T5</b> - Enter a question:</p>
+
+    <input
+        id="text"
+        value="Which data structure uses LIFO order?"
+    >
+
+    <p>Optional context:</p>
+
+    <input
+        id="context"
+        placeholder="Enter additional information if required"
+    >
+
+    <button id="askButton" onclick="compare()">
+        Ask the models
+    </button>
+
+    <p id="status"></p>
+
+    <div class="box">
+        <b>BERT (Encoder):</b>
+        <div id="bert"></div>
+        <div class="input-info" id="in_bert"></div>
+    </div>
+
+    <div class="box">
+        <b>DistilGPT-2 (Decoder):</b>
+        <div id="gpt2"></div>
+        <div class="input-info" id="in_gpt2"></div>
+    </div>
+
+    <div class="box">
+        <b>Flan-T5 (Encoder-Decoder):</b>
+        <div id="flan"></div>
+        <div class="input-info" id="in_flan"></div>
+    </div>
+
+
+    <script>
+
+        async function compare() {
+
+            const button = document.getElementById("askButton");
+
+            button.disabled = true;
+
+            document.getElementById("status").textContent =
+                "Running the three models. Please wait...";
+
+            for (const id of ["bert", "gpt2", "flan"]) {
+                document.getElementById(id).textContent = "Loading...";
+            }
+
+            try {
+
+                const response = await fetch("/compare", {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify({
+
+                        bert_text:
+                            document.getElementById("bert_text").value,
+
+                        text:
+                            document.getElementById("text").value,
+
+                        context:
+                            document.getElementById("context").value
+
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error("Server returned an error: " + response.status);
+                }
+
+                const data = await response.json();
+
+                const bertText = data.bert
+                    .map(x => x.token + " (" + x.p + ")")
+                    .join(", ");
+
+                document.getElementById("bert").textContent =
+                    bertText + " [" + data.bert_ms + " ms]";
+
+                document.getElementById("gpt2").textContent =
+                    data.gpt2 + " [" + data.gpt2_ms + " ms]";
+
+                document.getElementById("flan").textContent =
+                    data.flan + " [" + data.flan_ms + " ms]";
+
+                document.getElementById("in_bert").textContent =
+                    "Input sent: " + data.inputs.bert;
+
+                document.getElementById("in_gpt2").textContent =
+                    "Input sent: " + data.inputs.gpt2;
+
+                document.getElementById("in_flan").textContent =
+                    "Input sent: " + data.inputs.flan;
+
+                document.getElementById("status").textContent =
+                    "Comparison completed successfully!";
+
+            } catch (error) {
+
+                document.getElementById("status").textContent =
+                    "Error: " + error.message;
+
+            } finally {
+
+                button.disabled = false;
+
+            }
+        }
+
+    </script>
+
+</body>
+</html>
